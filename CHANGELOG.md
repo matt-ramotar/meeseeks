@@ -6,6 +6,8 @@ This project follows semantic versioning.
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-21
+
 ### Fixed
 
 - JVM: scheduled tasks never ran on the default configuration. Quartz read job data with `ResultSet.getBlob`, which the SQLite driver doesn't implement, so every trigger failed before its worker started. Once a task was more than 60 seconds overdue, the next `Meeseeks.initialize` threw `SchedulerConfigException`. Meeseeks now uses a Quartz delegate that works with SQLite. It also makes Quartz take one lock for every write, which prevents `SQLITE_BUSY` errors when several tasks run at once (#83).
