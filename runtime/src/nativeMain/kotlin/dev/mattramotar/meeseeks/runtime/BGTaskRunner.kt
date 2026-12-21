@@ -1,12 +1,14 @@
 package dev.mattramotar.meeseeks.runtime
 
 
+import dev.mattramotar.meeseeks.runtime.db.TaskSpec
 import dev.mattramotar.meeseeks.runtime.internal.MeeseeksDependencies
 import dev.mattramotar.meeseeks.runtime.internal.NativeTaskScheduler
 import dev.mattramotar.meeseeks.runtime.internal.SubmitRequestResult
 import dev.mattramotar.meeseeks.runtime.internal.TaskExecutor
 import dev.mattramotar.meeseeks.runtime.internal.Timestamp
 import dev.mattramotar.meeseeks.runtime.internal.coroutines.MeeseeksDispatchers
+import dev.mattramotar.meeseeks.runtime.internal.db.TaskMapper
 import dev.mattramotar.meeseeks.runtime.internal.db.model.TaskState
 import dev.mattramotar.meeseeks.runtime.internal.db.model.toDbValue
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -43,6 +45,11 @@ internal class BGTaskRunner(
                 completionCallback(false)
             }
         }
+    }
+
+    /** Returns `false` when the stored request cannot be decoded by this app version. */
+    internal fun canRun(taskSpec: TaskSpec): Boolean {
+        return TaskMapper.mapToTaskRequestOrNull(taskSpec, registry) != null
     }
 
     internal suspend fun runTask(id: String): Boolean {

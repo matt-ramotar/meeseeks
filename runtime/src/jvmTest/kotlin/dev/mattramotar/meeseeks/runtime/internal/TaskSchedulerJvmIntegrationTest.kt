@@ -76,6 +76,19 @@ class TaskSchedulerJvmIntegrationTest {
         assertTrue(taskScheduler.isScheduled(taskId, secondRequest.schedule))
     }
 
+    /** The startup rescheduler can store a task that `schedule()` is also storing. */
+    @Test
+    fun storingATaskTwiceLeavesOneTrigger() {
+        val request = oneTimeRequest(1.hours)
+        val workRequests = List(2) {
+            workRequestFactory.createWorkRequest("stored-twice-task", request, BGTaskManagerConfig())
+        }
+
+        workRequests.forEach { scheduler.scheduleJob(it.jobDetail, it.triggers.toSet(), true) }
+
+        assertEquals(1, scheduler.getTriggersOfJob(workRequests.first().jobDetail.key).size)
+    }
+
     @Test
     fun cancelWorkByIdRemovesScheduledTask() {
         val taskId = "cancel-by-id-task"

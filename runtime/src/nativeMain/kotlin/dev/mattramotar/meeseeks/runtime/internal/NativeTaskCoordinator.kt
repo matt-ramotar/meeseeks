@@ -114,7 +114,8 @@ internal class NativeTaskCoordinator(
      * Checks the database for remaining work and schedules the appropriate platform wakeup.
      */
     private fun rescheduleIfPendingWorkRemains() {
-        val remainingTasks = database.taskSpecQueries.selectAllPending().executeAsList()
+        // Undecodable tasks stay pending, but another wakeup cannot run them.
+        val remainingTasks = database.taskSpecQueries.selectAllPending().executeAsList().filter(runner::canRun)
 
         if (remainingTasks.isEmpty()) {
             return

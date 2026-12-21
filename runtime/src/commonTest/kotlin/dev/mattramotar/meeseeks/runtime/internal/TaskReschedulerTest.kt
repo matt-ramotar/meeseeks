@@ -83,7 +83,7 @@ class TaskReschedulerTest {
         )
 
         val request = rescheduleRequest(spec, registry, nowMs = 50_000L)
-        val schedule = request.schedule as TaskSchedule.Periodic
+        val schedule = request?.schedule as TaskSchedule.Periodic
 
         assertEquals(40_000L, schedule.initialDelay.inWholeMilliseconds)
         assertEquals(60_000L, schedule.interval.inWholeMilliseconds)
@@ -103,7 +103,7 @@ class TaskReschedulerTest {
         )
 
         val request = rescheduleRequest(spec, registry, nowMs = 50_000L)
-        val schedule = request.schedule as TaskSchedule.OneTime
+        val schedule = request?.schedule as TaskSchedule.OneTime
 
         assertEquals(0L, schedule.initialDelay.inWholeMilliseconds)
     }

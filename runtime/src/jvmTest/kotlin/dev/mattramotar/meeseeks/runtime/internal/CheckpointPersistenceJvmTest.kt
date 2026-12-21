@@ -444,6 +444,6 @@ class CheckpointPersistenceJvmTest {
     private object NoOpTaskRescheduler : TaskRescheduler {
         override fun rescheduleTasks() = Unit
 
-        override fun rescheduleTask(taskSpec: TaskSpec) = Unit
+        override fun rescheduleTask(taskSpec: TaskSpec) = true
     }
 }

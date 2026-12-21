@@ -24,6 +24,7 @@ internal actual class BGTaskManagerFactory {
         val jdbcUrl = normalizeSqliteUrl(QuartzProps.jdbcUrlFromQuartzProps(props))
 
         QuartzProps.setJdbcUrl(props, jdbcUrl)
+        QuartzProps.applySqliteDefaults(props)
         QuartzProps.assertNoMismatchedSystemProperty(jdbcUrl)
         QuartzDatabaseInitializer.initialize(jdbcUrl)
 
@@ -31,7 +32,6 @@ internal actual class BGTaskManagerFactory {
 
         val dependencies = MeeseeksDependencies(database, registry, config, context)
         scheduler.context[BGTaskQuartzJob.CTX_MEESEEKS_DEPS] = dependencies
-        scheduler.start()
 
         val workRequestFactory = WorkRequestFactory()
         val taskScheduler = TaskScheduler(scheduler)
@@ -47,6 +47,7 @@ internal actual class BGTaskManagerFactory {
             constraintCapabilities = ConstraintCapabilities.JVM,
             appContext = context,
             telemetry = config.telemetry,
+            startPlatformScheduler = scheduler::start,
         )
     }
 

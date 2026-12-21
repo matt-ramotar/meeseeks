@@ -48,6 +48,12 @@ public interface BGTaskManager {
     /**
      * Returns a read-only list of all tasks known to Meeseeks, including
      * their ID, status, and original [TaskRequest].
+     *
+     * Skips tasks whose stored payload can't be decoded. This happens when no
+     * worker is registered for the payload type, or when the configured
+     * [PayloadCipher] can't decrypt the payload. Skipped tasks stay in the
+     * database. [getTaskStatus] and [cancel] still work for them, and they can
+     * run once their payload can be decoded.
      */
     public fun listTasks(): List<ScheduledTask>
 
