@@ -25,7 +25,6 @@ internal class OrphanedTaskWatchdog(
     private val scope: CoroutineScope,
     private val taskRescheduler: TaskRescheduler,
     private val taskScheduler: TaskScheduler,
-    private val registry: WorkerRegistry,
     private val database: MeeseeksDatabase,
     private val interval: Duration,
     private val telemetry: Telemetry? = null
@@ -66,9 +65,8 @@ internal class OrphanedTaskWatchdog(
             var recoveredCount = 0
             for (taskSpec in overdueTasks) {
                 try {
-                    val taskRequest = TaskMapper.mapToTaskRequest(taskSpec, registry)
-                    if (!taskScheduler.isScheduled(taskSpec.id, taskRequest.schedule)) {
-                        taskRescheduler.rescheduleTask(taskSpec)
+                    val schedule = TaskMapper.mapToTaskSchedule(taskSpec)
+                    if (!taskScheduler.isScheduled(taskSpec.id, schedule) && taskRescheduler.rescheduleTask(taskSpec)) {
                         recoveredCount++
                     }
                 } catch (e: Throwable) {

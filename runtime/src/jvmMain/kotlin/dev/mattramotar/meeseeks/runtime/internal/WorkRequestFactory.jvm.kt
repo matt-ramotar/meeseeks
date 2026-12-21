@@ -42,13 +42,18 @@ internal actual class WorkRequestFactory {
             is TaskSchedule.Periodic -> taskRequest.schedule.initialDelay.inWholeMilliseconds
         }
 
-        val trigger = buildOneTimeTrigger(initialDelayMs)
+        val trigger = buildOneTimeTrigger(jobKey, initialDelayMs)
         return WorkRequest(jobDetail, listOf(trigger))
     }
 
-    private fun buildOneTimeTrigger(delayMillis: Long): Trigger {
+    /**
+     * The trigger shares the job's identity, so a task has at most one trigger
+     * and storing a new activation replaces the previous one.
+     */
+    private fun buildOneTimeTrigger(jobKey: JobKey, delayMillis: Long): Trigger {
         val startAt = Date(System.currentTimeMillis() + delayMillis)
         return TriggerBuilder.newTrigger()
+            .withIdentity(jobKey.name, jobKey.group)
             .startAt(startAt)
             .withSchedule(simpleSchedule().withRepeatCount(0))
             .build()

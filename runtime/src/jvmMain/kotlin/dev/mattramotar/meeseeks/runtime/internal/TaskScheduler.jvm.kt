@@ -6,6 +6,7 @@ import dev.mattramotar.meeseeks.runtime.internal.WorkRequestFactory.Companion.JO
 import org.quartz.JobKey
 import org.quartz.ObjectAlreadyExistsException
 import org.quartz.Scheduler
+import org.quartz.Trigger.TriggerState
 import org.quartz.impl.matchers.GroupMatcher
 
 internal actual class TaskScheduler(
@@ -53,7 +54,26 @@ internal actual class TaskScheduler(
             WorkRequestFactory.uniqueWorkNameFor(taskId, taskSchedule),
             JOB_GROUP
         )
-        return scheduler.checkExists(jobKey)
+        return hasLiveTrigger(jobKey) || isExecuting(jobKey)
+    }
+
+    /**
+     * Jobs are durable, so a job can outlive its trigger. For example, the
+     * process can die during an attempt. Only a trigger that can still fire
+     * means that the task is scheduled.
+     */
+    private fun hasLiveTrigger(jobKey: JobKey): Boolean {
+        return scheduler.getTriggersOfJob(jobKey).any { trigger ->
+            when (scheduler.getTriggerState(trigger.key)) {
+                TriggerState.NORMAL, TriggerState.BLOCKED, TriggerState.PAUSED -> true
+                TriggerState.NONE, TriggerState.COMPLETE, TriggerState.ERROR, null -> false
+            }
+        }
+    }
+
+    /** A running job schedules its own next activation when the attempt ends. */
+    private fun isExecuting(jobKey: JobKey): Boolean {
+        return scheduler.currentlyExecutingJobs.any { it.jobDetail.key == jobKey }
     }
 
     actual fun cancelWorkById(schedulerId: String, taskSchedule: TaskSchedule) {

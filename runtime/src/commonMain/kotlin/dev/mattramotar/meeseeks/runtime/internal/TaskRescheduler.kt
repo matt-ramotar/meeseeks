@@ -12,7 +12,12 @@ import kotlin.time.Duration.Companion.milliseconds
 
 internal interface TaskRescheduler {
     fun rescheduleTasks()
-    fun rescheduleTask(taskSpec: TaskSpec)
+
+    /**
+     * Returns `false`, and leaves the task as it is, when its stored request
+     * cannot be decoded.
+     */
+    fun rescheduleTask(taskSpec: TaskSpec): Boolean
 
     companion object {
         operator fun invoke(
@@ -38,16 +43,15 @@ private class RealTaskRescheduler(
     override fun rescheduleTasks() {
         val taskSpecs = database.taskSpecQueries.selectAllPending().executeAsList()
         for (taskSpec in taskSpecs) {
-            val taskRequest = TaskMapper.mapToTaskRequest(taskSpec, registry)
-            if (!taskScheduler.isScheduled(taskSpec.id, taskRequest.schedule)) {
+            if (!taskScheduler.isScheduled(taskSpec.id, TaskMapper.mapToTaskSchedule(taskSpec))) {
                 rescheduleTask(taskSpec)
             }
         }
     }
 
-    override fun rescheduleTask(taskSpec: TaskSpec) {
+    override fun rescheduleTask(taskSpec: TaskSpec): Boolean {
         val now = Timestamp.now()
-        val taskRequest = rescheduleRequest(taskSpec, registry, now)
+        val taskRequest = rescheduleRequest(taskSpec, registry, now) ?: return false
         val workRequest = workRequestFactory.createWorkRequest(taskSpec.id, taskRequest, config)
 
         taskScheduler.scheduleTask(taskSpec.id, taskRequest, workRequest, ExistingWorkPolicy.REPLACE)
@@ -65,6 +69,7 @@ private class RealTaskRescheduler(
             attempt = taskSpec.run_attempt_count,
             message = "Task resurrected by TaskRescheduler."
         )
+        return true
     }
 }
 
@@ -72,8 +77,8 @@ internal fun rescheduleRequest(
     taskSpec: TaskSpec,
     registry: WorkerRegistry,
     nowMs: Long
-): TaskRequest {
-    val taskRequest = TaskMapper.mapToTaskRequest(taskSpec, registry)
+): TaskRequest? {
+    val taskRequest = TaskMapper.mapToTaskRequestOrNull(taskSpec, registry) ?: return null
     val delayMs = (taskSpec.next_run_time_ms - nowMs).coerceAtLeast(0L)
     return taskRequest.withInitialDelay(delayMs)
 }

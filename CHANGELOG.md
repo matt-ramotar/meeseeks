@@ -6,6 +6,22 @@ This project follows semantic versioning.
 
 ## [Unreleased]
 
+### Fixed
+
+- JVM: scheduled tasks never ran on the default configuration. Quartz read job data with `ResultSet.getBlob`, which the SQLite driver doesn't implement, so every trigger failed before its worker started. Once a task was more than 60 seconds overdue, the next `Meeseeks.initialize` threw `SchedulerConfigException`. Meeseeks now uses a Quartz delegate that works with SQLite. It also makes Quartz take one lock for every write, which prevents `SQLITE_BUSY` errors when several tasks run at once (#83).
+- JVM: startup had three defects that affected apps with a custom Quartz configuration, where tasks could run (#83):
+  - A task whose process died during an attempt stayed pending forever, because Meeseeks treated the leftover Quartz job as scheduled work. Meeseeks now schedules the task again.
+  - A task that ran during startup could lose its result and then stay pending forever. Meeseeks now finishes recovering interrupted tasks before Quartz starts.
+  - A task scheduled during startup could get two triggers, and a periodic task could then run twice per interval. Each task now has at most one trigger.
+- One task with a payload that can't be decoded no longer breaks the others. This happens when an app update removes a worker that still has tasks in the database. `listTasks()` threw `IllegalArgumentException`, and startup rescheduling failed with an uncaught exception before it reached the remaining tasks (#83).
+- `cancel()` and `reschedule()` now work for a task with a payload that can't be decoded. Cancelling one doesn't send `TelemetryEvent.TaskCancelled`, because that event includes the payload (#83).
+
+### Migration notes
+
+- `listTasks()` skips tasks with a payload that can't be decoded. They stay in the database, `getTaskStatus()` still reports them, and they can run once the app registers their worker again. To remove one, call `cancel()` with its ID.
+- JVM: tasks that 1.1.1 accepted but never ran start after the upgrade. Cancel any that you no longer want.
+- JVM: if your app has its own `quartz.properties` for SQLite that names `StdJDBCDelegate`, Meeseeks replaces that delegate, because it can't read job data from SQLite.
+
 ## [1.1.1] - 2026-08-17
 
 ### Fixed

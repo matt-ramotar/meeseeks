@@ -141,15 +141,32 @@ internal object TaskMapper {
         }
     }
 
-    fun mapToScheduledTask(entity: TaskSpec, registry: WorkerRegistry): ScheduledTask {
+    /** Returns `null` when the stored request cannot be decoded. See [mapToTaskRequestOrNull]. */
+    fun mapToScheduledTaskOrNull(entity: TaskSpec, registry: WorkerRegistry): ScheduledTask? {
+        val request = mapToTaskRequestOrNull(entity, registry) ?: return null
         return ScheduledTask(
             id = TaskId(entity.id),
             status = TaskState.fromDbValue(entity.state).toPublicStatus(),
-            task = mapToTaskRequest(entity, registry),
+            task = request,
             runAttemptCount = entity.run_attempt_count.toInt(),
             createdAt = entity.created_at_ms,
             updatedAt = entity.updated_at_ms
         )
+    }
+
+    /**
+     * Returns `null` when the stored request cannot be decoded, for example
+     * because an app update removed the worker for its payload type.
+     *
+     * Use this when reading rows that an earlier app version may have written,
+     * so that one undecodable row does not affect the others.
+     */
+    fun mapToTaskRequestOrNull(entity: TaskSpec, registry: WorkerRegistry): TaskRequest? {
+        return try {
+            mapToTaskRequest(entity, registry)
+        } catch (_: Exception) {
+            null
+        }
     }
 
     fun mapToTaskRequest(entity: TaskSpec, registry: WorkerRegistry): TaskRequest {
@@ -160,17 +177,7 @@ internal object TaskMapper {
             requiresBatteryNotLow = entity.requires_battery_not_low
         )
         val priority = mapDbPriorityToApi(entity.priority)
-        val schedule = when (entity.schedule_type) {
-            SCHEDULE_ONE_TIME -> TaskSchedule.OneTime(
-                initialDelay = entity.initial_delay_ms.milliseconds
-            )
-            SCHEDULE_PERIODIC -> TaskSchedule.Periodic(
-                initialDelay = entity.initial_delay_ms.milliseconds,
-                interval = entity.interval_duration_ms.milliseconds,
-                flexWindow = entity.flex_duration_ms.milliseconds
-            )
-            else -> error("Unknown schedule type: ${entity.schedule_type}")
-        }
+        val schedule = mapToTaskSchedule(entity)
         val retryPolicy = when (BackoffPolicy.fromDbValue(entity.backoff_policy)) {
             BackoffPolicy.LINEAR -> TaskRetryPolicy.FixedInterval(
                 retryInterval = entity.backoff_delay_ms.milliseconds,
@@ -191,5 +198,20 @@ internal object TaskMapper {
             schedule = schedule,
             retryPolicy = retryPolicy
         )
+    }
+
+    /** Reads the schedule without decoding the payload. */
+    fun mapToTaskSchedule(entity: TaskSpec): TaskSchedule {
+        return when (entity.schedule_type) {
+            SCHEDULE_ONE_TIME -> TaskSchedule.OneTime(
+                initialDelay = entity.initial_delay_ms.milliseconds
+            )
+            SCHEDULE_PERIODIC -> TaskSchedule.Periodic(
+                initialDelay = entity.initial_delay_ms.milliseconds,
+                interval = entity.interval_duration_ms.milliseconds,
+                flexWindow = entity.flex_duration_ms.milliseconds
+            )
+            else -> error("Unknown schedule type: ${entity.schedule_type}")
+        }
     }
 }

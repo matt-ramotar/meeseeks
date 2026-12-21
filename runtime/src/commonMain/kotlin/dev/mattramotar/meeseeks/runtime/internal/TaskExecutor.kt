@@ -75,6 +75,13 @@ internal object TaskExecutor {
         config: BGTaskManagerConfig? = null,
         attemptCount: Int = 0
     ): ExecutionResult {
+        if (!isDecodable(taskId, database, registry)) {
+            // Leave the task ENQUEUED. Claiming it would hold a parallel slot
+            // for work that cannot run, and the task can still run after an app
+            // version registers its worker again.
+            return ExecutionResult.Terminal.Failure
+        }
+
         val maxParallelTasks = config?.maxParallelTasks?.takeIf { it > 0 }
         val claimed = claimTask(taskId, database, maxParallelTasks)
             ?: return handleParallelLimit(taskId, database, registry, config, maxParallelTasks)
@@ -167,6 +174,12 @@ internal object TaskExecutor {
                 )
             }
         }
+    }
+
+    /** A missing task counts as decodable, because claiming it reports the failure. */
+    private fun isDecodable(taskId: String, database: MeeseeksDatabase, registry: WorkerRegistry): Boolean {
+        val taskSpec = database.taskSpecQueries.selectTaskById(taskId).executeAsOneOrNull() ?: return true
+        return TaskMapper.mapToTaskRequestOrNull(taskSpec, registry) != null
     }
 
     /**

@@ -15,6 +15,7 @@ import dev.mattramotar.meeseeks.runtime.TaskRequest
 import dev.mattramotar.meeseeks.runtime.TaskResult
 import dev.mattramotar.meeseeks.runtime.TaskStatus
 import dev.mattramotar.meeseeks.runtime.db.MeeseeksDatabase
+import dev.mattramotar.meeseeks.runtime.db.TaskSpec
 import dev.mattramotar.meeseeks.runtime.internal.coroutines.MeeseeksDispatchers
 import dev.mattramotar.meeseeks.runtime.internal.db.TaskMapper
 import dev.mattramotar.meeseeks.runtime.internal.db.model.TaskState
@@ -30,6 +31,13 @@ import kotlinx.coroutines.launch
 import kotlin.coroutines.CoroutineContext
 
 
+/**
+ * @param startPlatformScheduler Starts a platform scheduler that runs tasks in
+ *      this process. It runs after interrupted tasks are recovered, because
+ *      recovery resets every RUNNING task and must not reset a new attempt. It
+ *      runs before rescheduling, because the platform scheduler can have its
+ *      own recovery to finish first.
+ */
 internal class RealBGTaskManager(
     private val database: MeeseeksDatabase,
     private val workRequestFactory: WorkRequestFactory,
@@ -41,13 +49,13 @@ internal class RealBGTaskManager(
     private val appContext: AppContext,
     override val coroutineContext: CoroutineContext = SupervisorJob() + MeeseeksDispatchers.IO,
     private val telemetry: Telemetry? = null,
+    startPlatformScheduler: () -> Unit = {},
 ) : BGTaskManager, TaskEventReplay, CoroutineScope {
 
     private val orphanedTaskWatchdog = OrphanedTaskWatchdog(
         scope = this,
         taskRescheduler = taskRescheduler,
         taskScheduler = taskScheduler,
-        registry = registry,
         database = database,
         interval = config.orphanedTaskWatchdogInterval,
         telemetry = telemetry
@@ -62,6 +70,7 @@ internal class RealBGTaskManager(
 
     init {
         recoverStuckTasks()
+        startPlatformScheduler()
 
         launch {
             taskRescheduler.rescheduleTasks()
@@ -128,38 +137,13 @@ internal class RealBGTaskManager(
     override fun cancel(id: TaskId) {
         val taskEntity = taskSpecQueries.selectTaskById(id.value).executeAsOneOrNull() ?: return
 
-        val platformId = taskEntity.platform_id
-        if (!platformId.isNullOrEmpty()) {
-            val scheduleType = taskEntity.schedule_type
-            val schedule = when (scheduleType) {
-                "ONE_TIME" -> TaskMapper.mapToTaskRequest(taskEntity, registry).schedule
-                "PERIODIC" -> TaskMapper.mapToTaskRequest(taskEntity, registry).schedule
-                else -> TaskMapper.mapToTaskRequest(taskEntity, registry).schedule
-            }
-            taskScheduler.cancelWorkById(platformId, schedule)
-        } else {
-            val taskRequest = TaskMapper.mapToTaskRequest(taskEntity, registry)
-            taskScheduler.cancelUniqueWork(
-                uniqueWorkName = WorkRequestFactory.uniqueWorkNameFor(
-                    taskEntity.id,
-                    taskRequest.schedule
-                ),
-                taskRequest.schedule
-            )
-        }
+        cancelPlatformWork(taskEntity)
 
         if (!cancelInDatabase(id.value, taskEntity.run_attempt_count, "Task cancelled.")) {
             return
         }
 
-        launch {
-            telemetry?.onEvent(
-                TelemetryEvent.TaskCancelled(
-                    taskId = id,
-                    task = TaskMapper.mapToTaskRequest(taskEntity, registry)
-                )
-            )
-        }
+        reportCancelled(taskEntity)
     }
 
     override fun cancelAll() {
@@ -174,15 +158,27 @@ internal class RealBGTaskManager(
             cancelInDatabase(entity.id, entity.run_attempt_count, "Task cancelled by cancelAll().")
         }
 
-        cancelledTasks.forEach { entity ->
-            launch {
-                telemetry?.onEvent(
-                    TelemetryEvent.TaskCancelled(
-                        taskId = TaskId(entity.id),
-                        task = TaskMapper.mapToTaskRequest(entity, registry)
-                    )
-                )
-            }
+        cancelledTasks.forEach(::reportCancelled)
+    }
+
+    private fun cancelPlatformWork(taskSpec: TaskSpec) {
+        val schedule = TaskMapper.mapToTaskSchedule(taskSpec)
+        val platformId = taskSpec.platform_id
+        if (!platformId.isNullOrEmpty()) {
+            taskScheduler.cancelWorkById(platformId, schedule)
+        } else {
+            taskScheduler.cancelUniqueWork(
+                uniqueWorkName = WorkRequestFactory.uniqueWorkNameFor(taskSpec.id, schedule),
+                taskSchedule = schedule
+            )
+        }
+    }
+
+    /** The event carries the request, so an undecodable task is cancelled without one. */
+    private fun reportCancelled(taskSpec: TaskSpec) {
+        launch {
+            val request = TaskMapper.mapToTaskRequestOrNull(taskSpec, registry) ?: return@launch
+            telemetry?.onEvent(TelemetryEvent.TaskCancelled(taskId = TaskId(taskSpec.id), task = request))
         }
     }
 
@@ -230,7 +226,7 @@ internal class RealBGTaskManager(
     override fun listTasks(): List<ScheduledTask> {
         return taskSpecQueries.selectAllTasks()
             .executeAsList()
-            .map { TaskMapper.mapToScheduledTask(it, registry) }
+            .mapNotNull { TaskMapper.mapToScheduledTaskOrNull(it, registry) }
     }
 
     override fun reschedule(
@@ -242,20 +238,7 @@ internal class RealBGTaskManager(
         val existing = taskSpecQueries.selectTaskById(id.value).executeAsOneOrNull()
             ?: error("Update failed: Task $id not found.")
 
-        val existingPlatformId = existing.platform_id
-        if (!existingPlatformId.isNullOrEmpty()) {
-            val existingRequest = TaskMapper.mapToTaskRequest(existing, registry)
-            taskScheduler.cancelWorkById(existingPlatformId, existingRequest.schedule)
-        } else {
-            val existingRequest = TaskMapper.mapToTaskRequest(existing, registry)
-            taskScheduler.cancelUniqueWork(
-                uniqueWorkName = WorkRequestFactory.uniqueWorkNameFor(
-                    existing.id,
-                    existingRequest.schedule
-                ),
-                existingRequest.schedule
-            )
-        }
+        cancelPlatformWork(existing)
 
         val timestamp = Timestamp.now()
         val normalized = TaskMapper.normalizeRequest(updatedRequest, timestamp, registry, config)
