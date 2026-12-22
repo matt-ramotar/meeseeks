@@ -1,8 +1,10 @@
 package dev.mattramotar.meeseeks.sample
 
 import android.app.Application
+import android.content.Context
 import androidx.work.Configuration
-import androidx.work.DelegatingWorkerFactory
+import androidx.work.ListenableWorker
+import androidx.work.WorkerParameters
 import dev.mattramotar.meeseeks.runtime.Meeseeks
 import dev.mattramotar.meeseeks.runtime.MeeseeksWorkerFactory
 import dev.mattramotar.meeseeks.sample.shared.RefreshPayload
@@ -24,12 +26,19 @@ class App : Application(), Configuration.Provider {
         }
     }
 
-    override val workManagerConfiguration: Configuration by lazy {
-        val delegating = DelegatingWorkerFactory().apply {
-            addFactory(MeeseeksWorkerFactory(bgTaskManager))
-        }
-        Configuration.Builder()
-            .setWorkerFactory(delegating)
+    // Also remove the default WorkManager initializer. See docs/platforms/android.md.
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder()
+            .setWorkerFactory(
+                object : androidx.work.WorkerFactory() {
+                    override fun createWorker(
+                        appContext: Context,
+                        workerClassName: String,
+                        workerParameters: WorkerParameters,
+                    ): ListenableWorker? =
+                        MeeseeksWorkerFactory(bgTaskManager)
+                            .createWorker(appContext, workerClassName, workerParameters)
+                },
+            )
             .build()
-    }
 }

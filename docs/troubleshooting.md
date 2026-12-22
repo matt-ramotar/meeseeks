@@ -43,12 +43,12 @@ Fix:
 
 Cause:
 
-- Android app did not initialize WorkManager correctly before Meeseeks integration.
+- The default WorkManager initializer is removed or hasn't run, and the `Application` does not implement `Configuration.Provider`.
 
 Fix:
 
-- Ensure default WorkManager initializer is enabled, or configure on-demand initialization.
-- Ensure your `Configuration.Provider` uses `MeeseeksWorkerFactory`.
+- Implement `Configuration.Provider` with a worker factory that uses `MeeseeksWorkerFactory`. See `docs/platforms/android.md`.
+- Don't enable the default WorkManager initializer, which the exception also suggests. Meeseeks tasks then never run.
 
 ## Diagnostic commands
 
