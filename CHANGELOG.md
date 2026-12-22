@@ -6,6 +6,14 @@ This project follows semantic versioning.
 
 ## [Unreleased]
 
+### Fixed
+
+- Android: the setup in `docs/platforms/android.md` and the sample app didn't work. With the default WorkManager initializer, tasks never ran. Without it, `Meeseeks.initialize` overflowed the stack. The library code is unchanged.
+
+### Migration notes
+
+- Android: if your app uses the earlier setup, copy the new worker factory from `docs/platforms/android.md` and remove the default WorkManager initializer.
+
 ## [1.1.2] - 2026-12-21
 
 ### Fixed
