@@ -3,6 +3,7 @@ package dev.mattramotar.meeseeks.runtime.internal
 import dev.mattramotar.meeseeks.runtime.AppContext
 import dev.mattramotar.meeseeks.runtime.BGTaskManagerConfig
 import dev.mattramotar.meeseeks.runtime.CheckpointedWorker
+import dev.mattramotar.meeseeks.runtime.DEFAULT_MAX_FINISHED_TASKS
 import dev.mattramotar.meeseeks.runtime.RuntimeContext
 import dev.mattramotar.meeseeks.runtime.TaskId
 import dev.mattramotar.meeseeks.runtime.TaskPayload
@@ -13,6 +14,8 @@ import dev.mattramotar.meeseeks.runtime.Worker
 import dev.mattramotar.meeseeks.runtime.db.MeeseeksDatabase
 import dev.mattramotar.meeseeks.runtime.db.TaskSpec
 import dev.mattramotar.meeseeks.runtime.internal.db.TaskMapper
+import dev.mattramotar.meeseeks.runtime.internal.db.deleteOldFinishedTasks
+import dev.mattramotar.meeseeks.runtime.internal.db.insertAttemptLog
 import dev.mattramotar.meeseeks.runtime.internal.db.model.BackoffPolicy
 import dev.mattramotar.meeseeks.runtime.internal.db.model.TaskState
 import dev.mattramotar.meeseeks.runtime.internal.db.model.toDbValue
@@ -196,9 +199,10 @@ internal object TaskExecutor {
         clearCheckpoints: Boolean,
         logType: TaskResult.Type,
         attempt: Int,
-        logMessage: String
+        logMessage: String,
+        config: BGTaskManagerConfig?
     ): Boolean {
-        return database.transactionWithResult {
+        val finalized = database.transactionWithResult {
             val now = Timestamp.now()
             if (nextRunDelayMs != null) {
                 database.taskSpecQueries.updateStateAndNextRunTimeIfRunning(
@@ -216,27 +220,30 @@ internal object TaskExecutor {
             }
             val finalized = database.taskSpecQueries.selectChanges().executeAsOne() > 0L
             if (finalized) {
-                database.taskLogQueries.insertLog(
-                    taskId = taskId,
-                    created = now,
-                    result = logType,
-                    attempt = attempt.toLong(),
-                    message = logMessage
-                )
+                if (newState == TaskState.ENQUEUED) {
+                    database.taskLogQueries.insertAttemptLog(taskId, now, logType, attempt.toLong(), logMessage)
+                } else {
+                    database.taskLogQueries.insertLog(taskId, now, logType, attempt.toLong(), logMessage)
+                }
                 if (clearCheckpoints) {
                     database.taskCheckpointQueries.deleteAllCheckpointsForTask(taskId)
                 }
             } else {
                 val state = database.taskSpecQueries.selectTaskById(taskId).executeAsOneOrNull()
                     ?.state?.let(TaskState::fromDbValue)
-                if (state == TaskState.SUCCEEDED || state == TaskState.FAILED || state == TaskState.CANCELLED) {
+                if (state == null || state == TaskState.SUCCEEDED || state == TaskState.FAILED || state == TaskState.CANCELLED) {
                     // Drop checkpoints the worker may have saved after the
                     // cancellation cleared them; terminal tasks never resume.
+                    // A missing task was cancelled and then deleted.
                     database.taskCheckpointQueries.deleteAllCheckpointsForTask(taskId)
                 }
             }
             finalized
         }
+        if (finalized && newState != TaskState.ENQUEUED) {
+            database.deleteOldFinishedTasks(config?.maxFinishedTasks ?: DEFAULT_MAX_FINISHED_TASKS)
+        }
+        return finalized
     }
 
     /**
@@ -382,7 +389,8 @@ internal object TaskExecutor {
                     clearCheckpoints = true,
                     logType = logType,
                     attempt = attemptCount,
-                    logMessage = logMessage
+                    logMessage = logMessage,
+                    config = config
                 )
                 if (!finalized) return ExecutionResult.Terminal.Failure
 
@@ -411,7 +419,8 @@ internal object TaskExecutor {
                     clearCheckpoints = true,
                     logType = logType,
                     attempt = attemptCount,
-                    logMessage = logMessage
+                    logMessage = logMessage,
+                    config = config
                 )
                 if (!finalized) return ExecutionResult.Terminal.Failure
 
@@ -450,7 +459,8 @@ internal object TaskExecutor {
             clearCheckpoints = true,
             logType = logType,
             attempt = attemptCount,
-            logMessage = logMessage
+            logMessage = logMessage,
+            config = config
         )
         if (!finalized) return
 
@@ -519,7 +529,8 @@ internal object TaskExecutor {
             clearCheckpoints = false,
             logType = logType,
             attempt = attemptCount,
-            logMessage = logMessage
+            logMessage = logMessage,
+            config = config
         )
         if (!finalized) return ExecutionResult.Terminal.Failure
 

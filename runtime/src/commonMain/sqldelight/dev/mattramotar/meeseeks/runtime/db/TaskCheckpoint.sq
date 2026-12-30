@@ -48,6 +48,14 @@ deleteAllCheckpointsForTask:
 DELETE FROM taskCheckpointEntity
 WHERE task_id = ?;
 
+deleteCheckpointsOfFinishedTask:
+DELETE FROM taskCheckpointEntity
+WHERE task_id = :taskId
+  AND EXISTS (
+    SELECT 1 FROM taskSpec
+    WHERE id = :taskId AND state IN ('SUCCEEDED', 'FAILED', 'CANCELLED')
+  );
+
 countCheckpointsForTask:
 SELECT COUNT(*) FROM taskCheckpointEntity
 WHERE task_id = ?;

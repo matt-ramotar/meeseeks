@@ -18,6 +18,8 @@ import dev.mattramotar.meeseeks.runtime.db.MeeseeksDatabase
 import dev.mattramotar.meeseeks.runtime.db.TaskSpec
 import dev.mattramotar.meeseeks.runtime.internal.coroutines.MeeseeksDispatchers
 import dev.mattramotar.meeseeks.runtime.internal.db.TaskMapper
+import dev.mattramotar.meeseeks.runtime.internal.db.deleteAllOldFinishedTasks
+import dev.mattramotar.meeseeks.runtime.internal.db.deleteOldFinishedTasks
 import dev.mattramotar.meeseeks.runtime.internal.db.model.TaskState
 import dev.mattramotar.meeseeks.runtime.internal.db.model.toDbValue
 import dev.mattramotar.meeseeks.runtime.internal.db.model.toPublicStatus
@@ -74,6 +76,7 @@ internal class RealBGTaskManager(
 
         launch {
             taskRescheduler.rescheduleTasks()
+            database.deleteAllOldFinishedTasks(config.maxFinishedTasks)
         }
 
         orphanedTaskWatchdog.start()
@@ -142,6 +145,7 @@ internal class RealBGTaskManager(
         if (!cancelInDatabase(id.value, taskEntity.run_attempt_count, "Task cancelled.")) {
             return
         }
+        database.deleteOldFinishedTasks(config.maxFinishedTasks)
 
         reportCancelled(taskEntity)
     }
@@ -156,6 +160,10 @@ internal class RealBGTaskManager(
 
         val cancelledTasks = activeTasks.filter { entity ->
             cancelInDatabase(entity.id, entity.run_attempt_count, "Task cancelled by cancelAll().")
+        }
+
+        launch {
+            database.deleteAllOldFinishedTasks(config.maxFinishedTasks)
         }
 
         cancelledTasks.forEach(::reportCancelled)
@@ -235,6 +243,12 @@ internal class RealBGTaskManager(
     ): TaskId {
         constraintCapabilities.validate(updatedRequest.preconditions, operation = "reschedule")
 
+        // Otherwise the startup rescheduler or the watchdog can replace the new
+        // schedule with the one that it read before.
+        return taskRescheduler.withoutRescheduling { rescheduleExclusively(id, updatedRequest) }
+    }
+
+    private fun rescheduleExclusively(id: TaskId, updatedRequest: TaskRequest): TaskId {
         val existing = taskSpecQueries.selectTaskById(id.value).executeAsOneOrNull()
             ?: error("Update failed: Task $id not found.")
 
@@ -243,28 +257,33 @@ internal class RealBGTaskManager(
         val timestamp = Timestamp.now()
         val normalized = TaskMapper.normalizeRequest(updatedRequest, timestamp, registry, config)
 
-        taskSpecQueries.updateTask(
-            state = TaskState.ENQUEUED.toDbValue(),
-            payload_type_id = normalized.payloadTypeId,
-            payload_data = normalized.payloadData,
-            priority = normalized.priority,
-            requires_network = normalized.requiresNetwork,
-            requires_charging = normalized.requiresCharging,
-            requires_battery_not_low = normalized.requiresBatteryNotLow,
-            schedule_type = normalized.scheduleType,
-            next_run_time_ms = normalized.nextRunTimeMs,
-            initial_delay_ms = normalized.initialDelayMs,
-            interval_duration_ms = normalized.intervalMs,
-            flex_duration_ms = normalized.flexMs,
-            backoff_policy = normalized.backoffPolicy,
-            backoff_delay_ms = normalized.backoffDelayMs,
-            max_retries = normalized.maxRetries,
-            backoff_multiplier = normalized.backoffMultiplier,
-            backoff_jitter_factor = normalized.backoffJitterFactor,
-            platform_id = null,
-            updated_at_ms = timestamp,
-            id = existing.id
-        )
+        val updated = taskSpecQueries.transactionWithResult {
+            taskSpecQueries.updateTask(
+                state = TaskState.ENQUEUED.toDbValue(),
+                payload_type_id = normalized.payloadTypeId,
+                payload_data = normalized.payloadData,
+                priority = normalized.priority,
+                requires_network = normalized.requiresNetwork,
+                requires_charging = normalized.requiresCharging,
+                requires_battery_not_low = normalized.requiresBatteryNotLow,
+                schedule_type = normalized.scheduleType,
+                next_run_time_ms = normalized.nextRunTimeMs,
+                initial_delay_ms = normalized.initialDelayMs,
+                interval_duration_ms = normalized.intervalMs,
+                flex_duration_ms = normalized.flexMs,
+                backoff_policy = normalized.backoffPolicy,
+                backoff_delay_ms = normalized.backoffDelayMs,
+                max_retries = normalized.maxRetries,
+                backoff_multiplier = normalized.backoffMultiplier,
+                backoff_jitter_factor = normalized.backoffJitterFactor,
+                platform_id = null,
+                updated_at_ms = timestamp,
+                id = existing.id
+            )
+            taskSpecQueries.selectChanges().executeAsOne() > 0L
+        }
+        // A finished task can be deleted after it was read.
+        check(updated) { "Update failed: Task $id not found." }
 
         val newWorkRequest = workRequestFactory.createWorkRequest(existing.id, updatedRequest, config)
         taskScheduler.scheduleTask(

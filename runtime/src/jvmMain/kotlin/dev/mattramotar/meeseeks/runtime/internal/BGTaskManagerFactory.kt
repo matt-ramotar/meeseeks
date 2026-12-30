@@ -47,7 +47,12 @@ internal actual class BGTaskManagerFactory {
             constraintCapabilities = ConstraintCapabilities.JVM,
             appContext = context,
             telemetry = config.telemetry,
-            startPlatformScheduler = scheduler::start,
+            startPlatformScheduler = {
+                taskScheduler.deleteFinishedJobs {
+                    database.taskSpecQueries.selectActiveIds().executeAsList().toSet()
+                }
+                scheduler.start()
+            },
         )
     }
 

@@ -445,5 +445,7 @@ class CheckpointPersistenceJvmTest {
         override fun rescheduleTasks() = Unit
 
         override fun rescheduleTask(taskSpec: TaskSpec) = true
+
+        override fun <T> withoutRescheduling(block: () -> T): T = block()
     }
 }

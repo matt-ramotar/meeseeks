@@ -16,6 +16,28 @@ insertLog:
 INSERT INTO taskLogEntity (taskId, created, result, attempt, message)
 VALUES (?, ?, ?, ?, ?);
 
+-- Attempts that did not end the task are only kept for diagnosis. A periodic task
+-- adds one for every run, so only the newest ones stay.
+deleteOldAttemptLogs:
+DELETE FROM taskLogEntity
+WHERE taskId = :taskId
+  AND result NOT IN (:success, :permanentFailure, :cancelled)
+  AND id NOT IN (
+    SELECT id FROM taskLogEntity
+    WHERE taskId = :taskId
+      AND result NOT IN (:success, :permanentFailure, :cancelled)
+    ORDER BY id DESC
+    LIMIT :keep
+  );
+
+deleteLogsOfFinishedTask:
+DELETE FROM taskLogEntity
+WHERE taskId = :taskId
+  AND EXISTS (
+    SELECT 1 FROM taskSpec
+    WHERE id = :taskId AND state IN ('SUCCEEDED', 'FAILED', 'CANCELLED')
+  );
+
 selectLogsForTask:
 SELECT * FROM taskLogEntity
 WHERE taskId = ?;

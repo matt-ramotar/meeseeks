@@ -69,7 +69,8 @@ public interface TaskEventReplay {
 
     /**
      * Returns all replayable terminal events with event ids greater than
-     * [sinceEventId].
+     * [sinceEventId]. Leaves out the events of finished tasks that Meeseeks
+     * deleted. See [ConfigurationScope.maxFinishedTasks].
      */
     public fun replayTerminalEvents(sinceEventId: Long = 0L): List<TaskEvent>
 }
@@ -98,6 +99,8 @@ public fun BGTaskManager.observeTaskEvents(taskId: TaskId): Flow<List<TaskEvent>
 
 /**
  * Replays all terminal task events with event ids greater than [sinceEventId].
+ * Leaves out the events of finished tasks that Meeseeks deleted. See
+ * [ConfigurationScope.maxFinishedTasks].
  *
  * @throws UnsupportedOperationException if this [BGTaskManager] implementation
  * does not implement [TaskEventReplay]. Managers created by [Meeseeks.initialize]

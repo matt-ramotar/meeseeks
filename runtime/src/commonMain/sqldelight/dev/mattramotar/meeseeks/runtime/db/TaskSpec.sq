@@ -190,6 +190,23 @@ SELECT * FROM taskSpec
 WHERE state = 'ENQUEUED'
 ORDER BY next_run_time_ms ASC;
 
+selectActiveIds:
+SELECT id FROM taskSpec
+WHERE state NOT IN ('SUCCEEDED', 'FAILED', 'CANCELLED');
+
+-- The finished tasks to delete so that the :keep tasks that finished last stay.
+-- Log ids only increase, so they give the order even when the clock was set back.
+selectOldFinishedIds:
+SELECT id FROM taskSpec
+WHERE state IN ('SUCCEEDED', 'FAILED', 'CANCELLED')
+ORDER BY (SELECT MAX(taskLogEntity.id) FROM taskLogEntity WHERE taskLogEntity.taskId = taskSpec.id) DESC,
+  updated_at_ms DESC, id DESC
+LIMIT :limit OFFSET :keep;
+
+deleteFinishedById:
+DELETE FROM taskSpec
+WHERE id = ? AND state IN ('SUCCEEDED', 'FAILED', 'CANCELLED');
+
 resetRunningTasksToEnqueued:
 UPDATE taskSpec
 SET state = 'ENQUEUED',

@@ -10,6 +10,8 @@ public interface TaskHandle {
      * Suspends until this task reaches a terminal status.
      *
      * @return terminal status (`Completed`, `Failed`, or `Cancelled`)
+     * @throws IllegalStateException if Meeseeks deleted the finished task before this
+     *      call read its status. See [ConfigurationScope.maxFinishedTasks].
      */
     public suspend fun await(): TaskStatus.Finished
 }

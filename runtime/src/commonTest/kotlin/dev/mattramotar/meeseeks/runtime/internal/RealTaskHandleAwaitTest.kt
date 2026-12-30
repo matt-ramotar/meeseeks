@@ -6,10 +6,12 @@ import dev.mattramotar.meeseeks.runtime.TaskId
 import dev.mattramotar.meeseeks.runtime.TaskRequest
 import dev.mattramotar.meeseeks.runtime.TaskStatus
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 class RealTaskHandleAwaitTest {
 
@@ -37,7 +39,6 @@ class RealTaskHandleAwaitTest {
             id = TaskId("task-2"),
             bgTaskManager = FakeBGTaskManager(
                 statuses = flowOf(
-                    null,
                     TaskStatus.Pending,
                     TaskStatus.Running,
                     TaskStatus.Finished.Failed
@@ -65,6 +66,15 @@ class RealTaskHandleAwaitTest {
         val result = handle.await()
 
         assertEquals(TaskStatus.Finished.Cancelled, result)
+    }
+
+    /** Waiting for a status that never comes would suspend the caller forever. */
+    @Test
+    fun awaitThrowsWhenTheTaskWasDeleted() = runTest {
+        val statuses = MutableStateFlow<TaskStatus?>(null)
+        val handle = RealTaskHandle(id = TaskId("task-4"), bgTaskManager = FakeBGTaskManager(statuses))
+
+        assertFailsWith<IllegalStateException> { handle.await() }
     }
 }
 
