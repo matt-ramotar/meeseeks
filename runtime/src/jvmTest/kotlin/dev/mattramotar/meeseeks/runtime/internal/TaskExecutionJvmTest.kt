@@ -28,6 +28,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.quartz.SchedulerException
 import org.quartz.impl.SchedulerRepository
+import org.quartz.impl.matchers.GroupMatcher
 import org.quartz.listeners.SchedulerListenerSupport
 import java.nio.file.Files
 import java.nio.file.Path
@@ -285,6 +286,27 @@ class TaskExecutionJvmTest {
 
         assertEquals(TaskStatus.Finished.Completed, restarted.awaitFinished(taskId))
     }
+
+    /** Meeseeks 1.1.2 stored durable jobs, which Quartz keeps after their task finishes. */
+    @Test
+    fun jobsOfFinishedTasksAreDeleted() {
+        val database = createDatabase()
+        val manager = createManager(database) { TaskResult.Success }
+        val leftover = manager.schedule(oneTimeIn(1.hours))
+        executeQuartzUpdate("UPDATE QRTZ_JOB_DETAILS SET IS_DURABLE = 1")
+        database.taskSpecQueries.updateState("SUCCEEDED", Timestamp.now(), leftover.value)
+        val pending = manager.schedule(oneTimeIn(1.hours))
+        manager.awaitFinished(manager.schedule(TaskRequest(TestPayload("finished"))))
+        awaitUntil { jobNames().size == 2 }
+        stopManagers()
+
+        createManager(database) { TaskResult.Success }
+
+        assertEquals(listOf("meeseeks_work_${pending.value}"), jobNames())
+    }
+
+    private fun jobNames(): List<String> =
+        checkNotNull(scheduler()).getJobKeys(GroupMatcher.anyJobGroup()).map { it.name }
 
     private fun oneTimeIn(delay: Duration) =
         TaskRequest(TestPayload("delayed"), schedule = TaskSchedule.OneTime(delay))

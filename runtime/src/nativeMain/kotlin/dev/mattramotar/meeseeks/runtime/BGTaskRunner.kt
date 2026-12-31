@@ -7,6 +7,7 @@ import dev.mattramotar.meeseeks.runtime.internal.SubmitRequestResult
 import dev.mattramotar.meeseeks.runtime.internal.TaskExecutor
 import dev.mattramotar.meeseeks.runtime.internal.Timestamp
 import dev.mattramotar.meeseeks.runtime.internal.coroutines.MeeseeksDispatchers
+import dev.mattramotar.meeseeks.runtime.internal.db.insertAttemptLog
 import dev.mattramotar.meeseeks.runtime.internal.db.model.TaskState
 import dev.mattramotar.meeseeks.runtime.internal.db.model.toDbValue
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -86,7 +87,10 @@ internal class BGTaskRunner(
             BGTaskIdentifiers.REFRESH
         }
 
-        val attemptCount = database.taskSpecQueries.selectTaskById(taskId).executeAsOne().run_attempt_count.toInt()
+        // The task can be cancelled and then deleted after its attempt finished.
+        val attemptCount = database.taskSpecQueries.selectTaskById(taskId).executeAsOneOrNull()
+            ?.run_attempt_count?.toInt()
+            ?: return
 
         val bgTaskRequest = createNextBGTaskRequest(identifier, request, delay)
         val result = nativeTaskScheduler.submitRequest(bgTaskRequest)
@@ -100,7 +104,7 @@ internal class BGTaskRunner(
                 // finished is not flipped back to ENQUEUED.
                 database.taskSpecQueries.updateStateIfEnqueued(TaskState.ENQUEUED.toDbValue(), now, taskId)
 
-                database.taskLogQueries.insertLog(
+                database.taskLogQueries.insertAttemptLog(
                     taskId = taskId,
                     created = now,
                     result = TaskResult.Type.SuccessAndScheduledNext,
@@ -112,7 +116,7 @@ internal class BGTaskRunner(
             is SubmitRequestResult.Failure.Retriable -> {
                 // This is a transient failure
                 // Keep task in current state for retry on the next execution window
-                database.taskLogQueries.insertLog(
+                database.taskLogQueries.insertAttemptLog(
                     taskId = taskId,
                     created = now,
                     result = TaskResult.Type.TransientFailure,

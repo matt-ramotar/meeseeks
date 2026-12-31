@@ -41,7 +41,8 @@ public interface BGTaskManager {
 
     /**
      * Returns the current status of the task with the given [id],
-     * or `null` if the task does not exist.
+     * or `null` if the task does not exist. A task that finished stops existing
+     * once [ConfigurationScope.maxFinishedTasks] newer tasks have finished.
      */
     public fun getTaskStatus(id: TaskId): TaskStatus?
 
@@ -63,13 +64,15 @@ public interface BGTaskManager {
      * with [updatedRequest], but keep the same [TaskId].
      *
      * @return the same ID that was updated, for convenience
-     * @throws IllegalStateException if no task with [id] exists
+     * @throws IllegalStateException if no task with [id] exists. Meeseeks deletes
+     *      old finished tasks, see [ConfigurationScope.maxFinishedTasks].
      * @throws IllegalArgumentException if [updatedRequest] contains preconditions unsupported by this target.
      */
     public fun reschedule(id: TaskId, updatedRequest: TaskRequest): TaskId
 
     /**
-     * A real-time subscription to status changes via [Flow].
+     * A real-time subscription to status changes via [Flow]. Emits `null` while
+     * the task does not exist, as [getTaskStatus] does.
      */
     public fun observeStatus(id: TaskId): Flow<TaskStatus?>
 }

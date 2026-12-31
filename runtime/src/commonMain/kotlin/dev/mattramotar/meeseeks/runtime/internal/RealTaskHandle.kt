@@ -7,7 +7,6 @@ import dev.mattramotar.meeseeks.runtime.TaskStatus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.mapNotNull
 
 @PublishedApi
 internal class RealTaskHandle(
@@ -22,8 +21,10 @@ internal class RealTaskHandle(
     override fun observe(): Flow<TaskStatus> = bgTaskManager.observeStatus(id).filterNotNull()
 
     override suspend fun await(): TaskStatus.Finished {
-        return bgTaskManager.observeStatus(id)
-            .mapNotNull { it as? TaskStatus.Finished }
-            .first()
+        val status = bgTaskManager.observeStatus(id)
+            .first { it == null || it is TaskStatus.Finished }
+        // The handle's task was stored before the handle was created.
+        return status as? TaskStatus.Finished
+            ?: error("Task $id finished and was deleted. See maxFinishedTasks.")
     }
 }

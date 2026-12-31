@@ -28,7 +28,7 @@ internal actual class TaskScheduler(
         when (existingWorkPolicy) {
             ExistingWorkPolicy.REPLACE -> {
                 if (jobAlreadyExists) {
-                    scheduler.deleteJob(jobKey)
+                    deleteJob(jobKey)
                 }
                 // replace = true keeps the store atomic when another path
                 // stores the same unique work between deleteJob and this call.
@@ -58,9 +58,9 @@ internal actual class TaskScheduler(
     }
 
     /**
-     * Jobs are durable, so a job can outlive its trigger. For example, the
-     * process can die during an attempt. Only a trigger that can still fire
-     * means that the task is scheduled.
+     * A job can exist without a trigger that can still fire. For example, the
+     * process can die during an attempt, and earlier versions stored durable
+     * jobs. Only a trigger that can still fire means that the task is scheduled.
      */
     private fun hasLiveTrigger(jobKey: JobKey): Boolean {
         return scheduler.getTriggersOfJob(jobKey).any { trigger ->
@@ -77,17 +77,42 @@ internal actual class TaskScheduler(
     }
 
     actual fun cancelWorkById(schedulerId: String, taskSchedule: TaskSchedule) {
-        val jobKey = JobKey(schedulerId, JOB_GROUP)
-        scheduler.deleteJob(jobKey)
+        deleteJob(JobKey(schedulerId, JOB_GROUP))
     }
 
     actual fun cancelUniqueWork(uniqueWorkName: String, taskSchedule: TaskSchedule) {
-        val jobKey = JobKey(uniqueWorkName, JOB_GROUP)
-        scheduler.deleteJob(jobKey)
+        deleteJob(JobKey(uniqueWorkName, JOB_GROUP))
     }
 
     actual fun cancelAllWorkByTag(tag: String) {
         val jobKeys = scheduler.getJobKeys(GroupMatcher.jobGroupEquals(tag))
         scheduler.deleteJobs(jobKeys.toList())
+    }
+
+    /**
+     * [Scheduler.deleteJob] reads the job's triggers first and then removes them
+     * one by one. It throws when another thread, or Quartz itself, removes one in
+     * between. [Scheduler.deleteJobs] removes everything under one lock.
+     */
+    private fun deleteJob(jobKey: JobKey) {
+        scheduler.deleteJobs(listOf(jobKey))
+    }
+
+    /**
+     * Deletes the jobs of tasks that are not in [activeTaskIds]. Earlier versions
+     * stored durable jobs, which Quartz keeps after their task finishes.
+     *
+     * [activeTaskIds] runs after the jobs are read. A task is in the database
+     * before its job is stored, so a task scheduled meanwhile keeps its job.
+     */
+    fun deleteFinishedJobs(activeTaskIds: () -> Set<String>) {
+        val jobKeys = scheduler.getJobKeys(GroupMatcher.jobGroupEquals(JOB_GROUP))
+        if (jobKeys.isEmpty()) return
+
+        val activeJobNames = activeTaskIds().mapTo(mutableSetOf(), WorkRequestFactory::uniqueWorkNameFor)
+        val finished = jobKeys.filter { it.name !in activeJobNames }
+        if (finished.isNotEmpty()) {
+            scheduler.deleteJobs(finished)
+        }
     }
 }

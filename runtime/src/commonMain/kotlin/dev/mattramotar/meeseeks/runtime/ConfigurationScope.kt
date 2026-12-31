@@ -36,6 +36,24 @@ public class ConfigurationScope internal constructor(private val appContext: App
         config = config.copy(maxParallelTasks = count)
     }
 
+    /**
+     * Sets how many finished tasks stay in the database. The default is 1,000.
+     *
+     * A task is finished when it completed, failed permanently, or was cancelled.
+     * Once more than [count] tasks are finished, Meeseeks deletes the ones that
+     * finished first, together with their events and checkpoints. A deleted task is
+     * unknown: [BGTaskManager.getTaskStatus] returns `null`, and
+     * [BGTaskManager.listTasks] and [replayTerminalEvents] leave it out.
+     *
+     * If your app replays events, use a [count] that is larger than the number of
+     * tasks that can finish between two replays.
+     *
+     * @throws IllegalArgumentException if [count] is not positive.
+     */
+    public fun maxFinishedTasks(count: Int): ConfigurationScope = apply {
+        config = config.copy(maxFinishedTasks = count)
+    }
+
     public fun allowExpedited(allowed: Boolean = true): ConfigurationScope = apply {
         config = config.copy(allowExpedited = allowed)
     }

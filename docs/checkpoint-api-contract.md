@@ -128,7 +128,7 @@ Retention:
 
 - Checkpoints are retained only while the task remains resumable.
 - Once a task reaches terminal success, terminal failure, or cancellation, checkpoint rows are deleted even though task logs and terminal replay events may remain.
-- Future log/task pruning can delete terminal replay rows independently of checkpoint cleanup.
+- Meeseeks deletes old finished tasks together with their terminal replay rows. `maxFinishedTasks` sets how many finished tasks it keeps.
 
 ## Edge cases
 

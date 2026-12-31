@@ -35,6 +35,15 @@ fun replayMissedCompletions(
 
 Delivery is at-least-once. If the app dies after `render` but before `saveLastHandledEventId` persists the new cursor, the same events are delivered again on the next replay, so render handlers must be idempotent.
 
+Meeseeks keeps the 1,000 tasks that finished last and deletes older finished tasks together with their events. If more tasks than that can finish between two replays, raise the limit:
+
+```kotlin
+val manager = Meeseeks.initialize(appContext) {
+    maxFinishedTasks(10_000)
+    register<SyncPayload> { SyncWorker(it) }
+}
+```
+
 Use task-scoped replay when a screen knows the task it cares about:
 
 ```kotlin

@@ -41,6 +41,7 @@ val manager = Meeseeks.initialize(appContext) {
     maxRetryCount(3)
     maxParallelTasks(5)
     allowExpedited()
+    maxFinishedTasks(1_000) // the default
 
     register<SyncPayload> { SyncWorker(appContext) }
 }

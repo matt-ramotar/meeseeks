@@ -6,12 +6,27 @@ This project follows semantic versioning.
 
 ## [Unreleased]
 
+### Added
+
+- `maxFinishedTasks(count)` in `Meeseeks.initialize { }` sets how many finished tasks stay in the database. The default is 1,000.
+
+### Changed
+
+- `TaskHandle.await()` throws `IllegalStateException` if Meeseeks already deleted the finished task. Before, no finished task was ever deleted.
+
 ### Fixed
 
+- The database grew without limit, because Meeseeks kept every finished task and its events. It now deletes the tasks that finished first once more than `maxFinishedTasks` tasks are finished. A periodic task also added one log entry for every run. Meeseeks now keeps the newest 20 of these entries for each task.
+- JVM: the Quartz database grew without limit too, because Quartz kept the job of every finished task. Quartz now deletes a job when its task finishes, and `Meeseeks.initialize` deletes the jobs that earlier versions left behind.
+- JVM: scheduling or cancelling a task could throw `SchedulerException: Unable to unschedule trigger` when another thread changed the same Quartz job. Meeseeks itself does this in the background after `Meeseeks.initialize`, when it reschedules pending tasks. That background work could throw the same exception, uncaught ([MobileNativeFoundation/Store#891](https://github.com/MobileNativeFoundation/Store/issues/891)).
+- `reschedule()` right after `Meeseeks.initialize` could lose the new schedule, because Meeseeks stored the previous one again in the background.
+- One pending task that can't be rescheduled at startup no longer stops the rescheduling of the others.
 - Android: the setup in `docs/platforms/android.md` and the sample app didn't work. With the default WorkManager initializer, tasks never ran. Without it, `Meeseeks.initialize` overflowed the stack. The library code is unchanged.
 
 ### Migration notes
 
+- The first start after the update deletes, in the background, all finished tasks except the 1,000 that finished last. After that, `getTaskStatus()` returns `null` for a deleted task, and `listTasks()` and `replayTerminalEvents()` leave it out, and `reschedule()` throws `IllegalStateException`. If more than 1,000 tasks can finish between two replays in your app, set a larger `maxFinishedTasks`.
+- `BGTaskManagerConfig` has a new constructor parameter with a default value. Code that creates or copies a `BGTaskManagerConfig` must be recompiled. An app that only configures Meeseeks in `Meeseeks.initialize { }` doesn't use this class.
 - Android: if your app uses the earlier setup, copy the new worker factory from `docs/platforms/android.md` and remove the default WorkManager initializer.
 
 ## [1.1.2] - 2026-12-21

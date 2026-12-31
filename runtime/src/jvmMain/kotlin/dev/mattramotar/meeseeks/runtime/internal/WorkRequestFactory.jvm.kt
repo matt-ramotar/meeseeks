@@ -31,10 +31,10 @@ internal actual class WorkRequestFactory {
     ): WorkRequest {
         val jobKey = JobKey(uniqueWorkNameFor(taskId, taskRequest.schedule), JOB_GROUP)
 
+        // Not durable, so Quartz deletes the job together with its last trigger.
         val jobDetail = JobBuilder.newJob(BGTaskQuartzJob::class.java)
             .withIdentity(jobKey)
             .usingJobData(KEY_TASK_ID, taskId)
-            .storeDurably(true)
             .build()
 
         val initialDelayMs = delayOverrideMs ?: when (taskRequest.schedule) {
@@ -63,8 +63,10 @@ internal actual class WorkRequestFactory {
         private const val KEY_TASK_ID = "task_id"
 
         actual fun uniqueWorkNameFor(taskId: String, taskSchedule: TaskSchedule): String {
-            return "meeseeks_work_$taskId"
+            return uniqueWorkNameFor(taskId)
         }
+
+        fun uniqueWorkNameFor(taskId: String): String = "meeseeks_work_$taskId"
 
         actual fun taskIdFrom(uniqueWorkName: String, taskSchedule: TaskSchedule): String {
             return uniqueWorkName.removePrefix("meeseeks_work_")
