@@ -14,8 +14,8 @@ public abstract interface class dev/mattramotar/meeseeks/runtime/BGTaskManager {
 }
 
 public final class dev/mattramotar/meeseeks/runtime/BGTaskManagerConfig {
-	public synthetic fun <init> (IZIJLdev/mattramotar/meeseeks/runtime/telemetry/Telemetry;Ldev/mattramotar/meeseeks/runtime/PayloadCipher;JIILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public synthetic fun <init> (IZIJLdev/mattramotar/meeseeks/runtime/telemetry/Telemetry;Ldev/mattramotar/meeseeks/runtime/PayloadCipher;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (IZIJLdev/mattramotar/meeseeks/runtime/telemetry/Telemetry;Ldev/mattramotar/meeseeks/runtime/PayloadCipher;JLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()I
 	public final fun component2 ()Z
 	public final fun component3 ()I
@@ -23,12 +23,10 @@ public final class dev/mattramotar/meeseeks/runtime/BGTaskManagerConfig {
 	public final fun component5 ()Ldev/mattramotar/meeseeks/runtime/telemetry/Telemetry;
 	public final fun component6 ()Ldev/mattramotar/meeseeks/runtime/PayloadCipher;
 	public final fun component7-UwyO8pc ()J
-	public final fun component8 ()I
-	public final fun copy-KPNkogs (IZIJLdev/mattramotar/meeseeks/runtime/telemetry/Telemetry;Ldev/mattramotar/meeseeks/runtime/PayloadCipher;JI)Ldev/mattramotar/meeseeks/runtime/BGTaskManagerConfig;
-	public static synthetic fun copy-KPNkogs$default (Ldev/mattramotar/meeseeks/runtime/BGTaskManagerConfig;IZIJLdev/mattramotar/meeseeks/runtime/telemetry/Telemetry;Ldev/mattramotar/meeseeks/runtime/PayloadCipher;JIILjava/lang/Object;)Ldev/mattramotar/meeseeks/runtime/BGTaskManagerConfig;
+	public final fun copy-ICyFquI (IZIJLdev/mattramotar/meeseeks/runtime/telemetry/Telemetry;Ldev/mattramotar/meeseeks/runtime/PayloadCipher;J)Ldev/mattramotar/meeseeks/runtime/BGTaskManagerConfig;
+	public static synthetic fun copy-ICyFquI$default (Ldev/mattramotar/meeseeks/runtime/BGTaskManagerConfig;IZIJLdev/mattramotar/meeseeks/runtime/telemetry/Telemetry;Ldev/mattramotar/meeseeks/runtime/PayloadCipher;JILjava/lang/Object;)Ldev/mattramotar/meeseeks/runtime/BGTaskManagerConfig;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAllowExpedited ()Z
-	public final fun getMaxFinishedTasks ()I
 	public final fun getMaxParallelTasks ()I
 	public final fun getMaxRetryCount ()I
 	public final fun getMinBackoff-UwyO8pc ()J

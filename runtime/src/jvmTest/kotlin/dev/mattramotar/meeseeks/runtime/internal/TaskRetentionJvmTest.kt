@@ -4,6 +4,7 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import dev.mattramotar.meeseeks.runtime.AppContext
 import dev.mattramotar.meeseeks.runtime.BGTaskManager
 import dev.mattramotar.meeseeks.runtime.BGTaskManagerConfig
+import dev.mattramotar.meeseeks.runtime.ConfigurationScope
 import dev.mattramotar.meeseeks.runtime.RuntimeContext
 import dev.mattramotar.meeseeks.runtime.TaskId
 import dev.mattramotar.meeseeks.runtime.TaskPayload
@@ -345,7 +346,16 @@ class TaskRetentionJvmTest {
 
     @Test
     fun theLimitMustBePositive() {
-        assertFailsWith<IllegalArgumentException> { BGTaskManagerConfig(maxFinishedTasks = 0) }
+        assertFailsWith<IllegalArgumentException> { ConfigurationScope(TestAppContext).maxFinishedTasks(0) }
+    }
+
+    /** The other options copy the config, and a copy does not contain the limit. */
+    @Test
+    fun theLimitStaysWhenOtherOptionsAreSetLater() {
+        val config = ConfigurationScope(TestAppContext).maxFinishedTasks(5).maxRetryCount(4).buildConfig()
+
+        assertEquals(5, config.maxFinishedTasks)
+        assertEquals(4, config.maxRetryCount)
     }
 
     private fun schedulerWithHook(before: (method: String, arguments: List<Any?>) -> Unit): Scheduler =
@@ -389,8 +399,7 @@ class TaskRetentionJvmTest {
     ): RealBGTaskManager {
         val config = BGTaskManagerConfig(
             orphanedTaskWatchdogInterval = Duration.ZERO,
-            maxFinishedTasks = maxFinishedTasks,
-        )
+        ).also { it.maxFinishedTasks = maxFinishedTasks }
         val registry = registry(work)
         val taskScheduler = TaskScheduler(scheduler)
         scheduler.context[BGTaskQuartzJob.CTX_MEESEEKS_DEPS] =

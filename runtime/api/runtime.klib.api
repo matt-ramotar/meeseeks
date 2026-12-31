@@ -884,12 +884,10 @@ final class dev.mattramotar.meeseeks.runtime.types/TransientNetworkException : k
 }
 
 final class dev.mattramotar.meeseeks.runtime/BGTaskManagerConfig { // dev.mattramotar.meeseeks.runtime/BGTaskManagerConfig|null[0]
-    constructor <init>(kotlin/Int = ..., kotlin/Boolean = ..., kotlin/Int = ..., kotlin.time/Duration = ..., dev.mattramotar.meeseeks.runtime.telemetry/Telemetry? = ..., dev.mattramotar.meeseeks.runtime/PayloadCipher? = ..., kotlin.time/Duration = ..., kotlin/Int = ...) // dev.mattramotar.meeseeks.runtime/BGTaskManagerConfig.<init>|<init>(kotlin.Int;kotlin.Boolean;kotlin.Int;kotlin.time.Duration;dev.mattramotar.meeseeks.runtime.telemetry.Telemetry?;dev.mattramotar.meeseeks.runtime.PayloadCipher?;kotlin.time.Duration;kotlin.Int){}[0]
+    constructor <init>(kotlin/Int = ..., kotlin/Boolean = ..., kotlin/Int = ..., kotlin.time/Duration = ..., dev.mattramotar.meeseeks.runtime.telemetry/Telemetry? = ..., dev.mattramotar.meeseeks.runtime/PayloadCipher? = ..., kotlin.time/Duration = ...) // dev.mattramotar.meeseeks.runtime/BGTaskManagerConfig.<init>|<init>(kotlin.Int;kotlin.Boolean;kotlin.Int;kotlin.time.Duration;dev.mattramotar.meeseeks.runtime.telemetry.Telemetry?;dev.mattramotar.meeseeks.runtime.PayloadCipher?;kotlin.time.Duration){}[0]
 
     final val allowExpedited // dev.mattramotar.meeseeks.runtime/BGTaskManagerConfig.allowExpedited|{}allowExpedited[0]
         final fun <get-allowExpedited>(): kotlin/Boolean // dev.mattramotar.meeseeks.runtime/BGTaskManagerConfig.allowExpedited.<get-allowExpedited>|<get-allowExpedited>(){}[0]
-    final val maxFinishedTasks // dev.mattramotar.meeseeks.runtime/BGTaskManagerConfig.maxFinishedTasks|{}maxFinishedTasks[0]
-        final fun <get-maxFinishedTasks>(): kotlin/Int // dev.mattramotar.meeseeks.runtime/BGTaskManagerConfig.maxFinishedTasks.<get-maxFinishedTasks>|<get-maxFinishedTasks>(){}[0]
     final val maxParallelTasks // dev.mattramotar.meeseeks.runtime/BGTaskManagerConfig.maxParallelTasks|{}maxParallelTasks[0]
         final fun <get-maxParallelTasks>(): kotlin/Int // dev.mattramotar.meeseeks.runtime/BGTaskManagerConfig.maxParallelTasks.<get-maxParallelTasks>|<get-maxParallelTasks>(){}[0]
     final val maxRetryCount // dev.mattramotar.meeseeks.runtime/BGTaskManagerConfig.maxRetryCount|{}maxRetryCount[0]
@@ -910,8 +908,7 @@ final class dev.mattramotar.meeseeks.runtime/BGTaskManagerConfig { // dev.mattra
     final fun component5(): dev.mattramotar.meeseeks.runtime.telemetry/Telemetry? // dev.mattramotar.meeseeks.runtime/BGTaskManagerConfig.component5|component5(){}[0]
     final fun component6(): dev.mattramotar.meeseeks.runtime/PayloadCipher? // dev.mattramotar.meeseeks.runtime/BGTaskManagerConfig.component6|component6(){}[0]
     final fun component7(): kotlin.time/Duration // dev.mattramotar.meeseeks.runtime/BGTaskManagerConfig.component7|component7(){}[0]
-    final fun component8(): kotlin/Int // dev.mattramotar.meeseeks.runtime/BGTaskManagerConfig.component8|component8(){}[0]
-    final fun copy(kotlin/Int = ..., kotlin/Boolean = ..., kotlin/Int = ..., kotlin.time/Duration = ..., dev.mattramotar.meeseeks.runtime.telemetry/Telemetry? = ..., dev.mattramotar.meeseeks.runtime/PayloadCipher? = ..., kotlin.time/Duration = ..., kotlin/Int = ...): dev.mattramotar.meeseeks.runtime/BGTaskManagerConfig // dev.mattramotar.meeseeks.runtime/BGTaskManagerConfig.copy|copy(kotlin.Int;kotlin.Boolean;kotlin.Int;kotlin.time.Duration;dev.mattramotar.meeseeks.runtime.telemetry.Telemetry?;dev.mattramotar.meeseeks.runtime.PayloadCipher?;kotlin.time.Duration;kotlin.Int){}[0]
+    final fun copy(kotlin/Int = ..., kotlin/Boolean = ..., kotlin/Int = ..., kotlin.time/Duration = ..., dev.mattramotar.meeseeks.runtime.telemetry/Telemetry? = ..., dev.mattramotar.meeseeks.runtime/PayloadCipher? = ..., kotlin.time/Duration = ...): dev.mattramotar.meeseeks.runtime/BGTaskManagerConfig // dev.mattramotar.meeseeks.runtime/BGTaskManagerConfig.copy|copy(kotlin.Int;kotlin.Boolean;kotlin.Int;kotlin.time.Duration;dev.mattramotar.meeseeks.runtime.telemetry.Telemetry?;dev.mattramotar.meeseeks.runtime.PayloadCipher?;kotlin.time.Duration){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // dev.mattramotar.meeseeks.runtime/BGTaskManagerConfig.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // dev.mattramotar.meeseeks.runtime/BGTaskManagerConfig.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // dev.mattramotar.meeseeks.runtime/BGTaskManagerConfig.toString|toString(){}[0]

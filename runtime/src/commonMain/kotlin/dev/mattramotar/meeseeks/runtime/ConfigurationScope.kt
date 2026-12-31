@@ -17,6 +17,7 @@ import kotlin.time.Duration
 
 public class ConfigurationScope internal constructor(private val appContext: AppContext) {
     private var config: BGTaskManagerConfig = BGTaskManagerConfig()
+    private var maxFinishedTasks: Int = DEFAULT_MAX_FINISHED_TASKS
     private val registrations = mutableMapOf<KClass<out TaskPayload>, WorkerRegistration>()
 
     private val json: Json = Json {
@@ -51,7 +52,8 @@ public class ConfigurationScope internal constructor(private val appContext: App
      * @throws IllegalArgumentException if [count] is not positive.
      */
     public fun maxFinishedTasks(count: Int): ConfigurationScope = apply {
-        config = config.copy(maxFinishedTasks = count)
+        require(count > 0) { "maxFinishedTasks must be positive, but was $count." }
+        maxFinishedTasks = count
     }
 
     public fun allowExpedited(allowed: Boolean = true): ConfigurationScope = apply {
@@ -120,7 +122,11 @@ public class ConfigurationScope internal constructor(private val appContext: App
         registrations[type] = registration
     }
 
+    internal fun buildConfig(): BGTaskManagerConfig =
+        config.copy().also { it.maxFinishedTasks = maxFinishedTasks }
+
     internal fun build(): BGTaskManager {
+        val config = buildConfig()
         val registry = WorkerRegistry(registrations, json, config.payloadCipher)
         val database = createDatabaseInstance(appContext, json)
         return createBGTaskManager(appContext, database, registry, json, config)
